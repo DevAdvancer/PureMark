@@ -381,8 +381,11 @@ export const MarkdownEditor = () => {
   const handleExportPdf = async () => {
     toast.loading("Generating PDF…", { id: "pdf" });
 
+    let exportHost: HTMLDivElement | null = null;
+
     try {
-      const html2pdf = (await import("html2pdf.js")).default;
+      const html2pdfModule = await import("html2pdf.js");
+      const html2pdf = html2pdfModule.default ?? html2pdfModule;
       const footerMargin = Math.max(settings.margin, 16);
       const wrapper = buildPdfExportDocument({
         title: docTitle || "Untitled Document",
@@ -390,6 +393,8 @@ export const MarkdownEditor = () => {
         date: new Date().toLocaleDateString(),
         content: renderState.html,
       });
+      exportHost = createPdfExportHost(wrapper);
+      document.body.appendChild(exportHost);
 
       const worker = html2pdf()
         .set({
@@ -404,7 +409,9 @@ export const MarkdownEditor = () => {
           html2canvas: {
             scale: 2,
             backgroundColor: "#ffffff",
+            logging: false,
             useCORS: true,
+            onclone: isolatePdfClone,
           },
           pagebreak: {
             mode: ["css", "legacy"],
@@ -459,6 +466,8 @@ export const MarkdownEditor = () => {
     } catch (error) {
       console.error(error);
       toast.error("Failed to export PDF", { id: "pdf" });
+    } finally {
+      exportHost?.remove();
     }
   };
 
@@ -1120,6 +1129,7 @@ function buildPdfExportDocument({
   wrapper.style.color = "#111111";
   wrapper.style.fontFamily = "'Space Grotesk', Arial, sans-serif";
   wrapper.style.padding = "36px 42px 24px";
+  wrapper.style.width = "794px";
   wrapper.style.wordBreak = "normal";
   wrapper.style.overflowWrap = "break-word";
 
@@ -1293,6 +1303,34 @@ function buildPdfExportDocument({
   wrapper.appendChild(exportRoot);
 
   return wrapper;
+}
+
+function createPdfExportHost(wrapper: HTMLDivElement) {
+  const host = document.createElement("div");
+  host.style.position = "fixed";
+  host.style.left = "-10000px";
+  host.style.top = "0";
+  host.style.width = "794px";
+  host.style.pointerEvents = "none";
+  host.style.opacity = "0";
+  host.style.zIndex = "-1";
+  host.appendChild(wrapper);
+  return host;
+}
+
+function isolatePdfClone(clonedDocument: Document) {
+  const overlay = clonedDocument.querySelector(".html2pdf__overlay");
+  const container = clonedDocument.querySelector(".html2pdf__container");
+  const exportNode = overlay ?? container;
+
+  if (exportNode) {
+    clonedDocument.body.replaceChildren(exportNode);
+  }
+
+  clonedDocument.documentElement.style.background = "#ffffff";
+  clonedDocument.documentElement.style.color = "#111111";
+  clonedDocument.body.style.background = "#ffffff";
+  clonedDocument.body.style.color = "#111111";
 }
 
 function buildStandaloneHtml({

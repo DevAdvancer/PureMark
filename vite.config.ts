@@ -4,12 +4,16 @@ import path from "path";
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
+  cacheDir: "node_modules/.vite-puremark",
   server: {
     host: "::",
     port: 8080,
     hmr: {
       overlay: false,
     },
+  },
+  optimizeDeps: {
+    force: true,
   },
   plugins: [react()],
   resolve: {
